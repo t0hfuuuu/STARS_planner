@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Index planner</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #0a0d18);
+        --ink: light-dark(#10131f, #eef0fa);
+        --soft: light-dark(#555b70, #a9b0c9);
+        --line: light-dark(#d5daea, #2b3250);
+        --zone: light-dark(#eef2ff, #141a30);
+        --blue: #1240e0;
+        --link: light-dark(#1240e0, #9db3ff);
+        --bad: light-dark(#a8102a, #ff9aa8);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2 {
+        font-family: 'Space Grotesk', Inter, sans-serif;
+        font-weight: 600;
+        line-height: 1.1;
+        margin: 0;
+      }
+      h2 {
+        font-size: 21px;
+      }
+      p {
+        margin: 0;
+      }
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      button,
+      select {
+        min-height: 44px;
+        padding: 0 12px;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 500;
+      }
+      button:hover {
+        border-color: var(--link);
+      }
+      .main {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: #fff;
+      }
+      .plain {
+        border: 0;
+        background: none;
+        color: var(--link);
+        padding: 0 8px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--link);
+        outline-offset: 2px;
+      }
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .soft {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      #auth {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      }
+      .pitch {
+        background: #1240e0;
+        color: #fff;
+        padding: 48px;
+        display: grid;
+        align-content: center;
+        gap: 28px;
+      }
+      .pitch p.big {
+        font:
+          600 clamp(30px, 4vw, 48px) / 1.08 'Space Grotesk',
+          Inter,
+          sans-serif;
+        max-width: 12em;
+      }
+      .mini {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        grid-auto-rows: 34px;
+        gap: 5px;
+        max-width: 420px;
+      }
+      .mini i {
+        border-radius: 4px;
+      }
+      .box {
+        padding: 40px max(16px, 8%);
+        display: grid;
+        align-content: center;
+      }
+      #aform {
+        display: grid;
+        gap: 16px;
+        max-width: 420px;
+        width: 100%;
+      }
+      #aform h2 {
+        font-size: 32px;
+      }
+      .fld {
+        display: grid;
+        gap: 5px;
+      }
+      .fld label {
+        font-weight: 500;
+      }
+      .fld input {
+        width: 100%;
+        min-height: 46px;
+        padding: 0 12px;
+        border: 1px solid var(--soft);
+        border-radius: 6px;
+        background: var(--bg);
+      }
+      .pw {
+        display: flex;
+        gap: 8px;
+      }
+      #peek {
+        flex: none;
+      }
+      #rules {
+        list-style: none;
+        margin: 4px 0 0;
+        padding: 0;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      #rules .ok {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      #amsg,
+      #dmsg {
+        color: var(--bad);
+      }
+      #amsg:empty {
+        display: none;
+      }
+      @media (max-width: 760px) {
+        #auth {
+          grid-template-columns: minmax(0, 1fr);
+          align-content: start;
+        }
+        .pitch {
+          padding: 24px 16px;
+          gap: 0;
+        }
+        .pitch p.big {
+          font-size: 28px;
+        }
+        .mini {
+          display: none;
+        }
+        .box {
+          padding: 28px 16px;
+        }
+      }
+    </style>
+    <div id="auth" hidden>
+      <div class="pitch">
+        <p class="big">Plan your indexes before STARS opens</p>
+        <div class="mini" aria-hidden="true">
+          <i style="background: #ffd166; grid-area: 1/1/3"></i
+          ><i style="background: #9ad8f5; grid-area: 1/2/3"></i
+          ><i style="background: #9ad8f5; grid-area: 1/4/2"></i
+          ><i style="background: #e3b9f0; grid-area: 4/1/6"></i
+          ><i style="background: #bfe39a; grid-area: 4/2/7"></i
+          ><i style="background: #ffd166; grid-area: 4/3/6"></i
+          ><i style="background: #ffb3a0; grid-area: 6/3/8"></i
+          ><i style="background: #ffb3a0; grid-area: 6/1/8"></i>
+        </div>
+      </div>
+      <div class="box">
+        <form id="aform" novalidate>
+          <h2 id="ah"></h2>
+          <p id="ahint" class="soft"></p>
+          <div class="fld" id="f-name">
+            <label for="aname">Name</label><input id="aname" autocomplete="name" maxlength="60" />
+          </div>
+          <div class="fld" id="f-email">
+            <label for="aemail">NTU student email</label
+            ><input id="aemail" type="email" autocomplete="email" placeholder="john@e.ntu.edu.sg" />
+          </div>
+          <div class="fld" id="f-code">
+            <label for="acode">6-digit code</label
+            ><input id="acode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+          </div>
+          <div class="fld" id="f-pw">
+            <label for="apw">Password</label>
+            <div class="pw">
+              <input id="apw" type="password" aria-describedby="warn" /><button type="button" id="peek">
+                Show
+              </button>
+            </div>
+            <p id="warn" class="soft">Make a new one for this app. Don't use your NTU password.</p>
+            <ul id="rules"></ul>
+          </div>
+          <p id="amsg" role="alert"></p>
+          <button id="ago" class="main" type="submit"></button>
+          <div class="row" id="links"></div>
+          <p class="soft">A student project. Not run by NTU.</p>
+        </form>
+      </div>
+    </div>
+    <div id="app" hidden>
+      <style>
+        header {
+          background: var(--blue);
+          color: #fff;
+          padding: 18px max(16px, calc((100vw - 1240px) / 2));
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px 24px;
+          align-items: center;
+          justify-content: space-between;
+        }
+        h1 {
+          font-size: 32px;
+        }
+        header button {
+          background: none;
+          color: #fff;
+          border-color: #ffffff80;
+        }
+        header button:hover {
+          border-color: #fff;
+        }
+        header button:disabled {
+          opacity: 0.5;
+          cursor: default;
+        }
+        header :focus-visible {
+          outline-color: #fff;
+        }
+        #sample {
+          background: var(--zone);
+          padding: 8px max(16px, calc((100vw - 1240px) / 2));
+          font-size: 15px;
+        }
+        .app {
+          max-width: 1272px;
+          margin: auto;
+          padding: 20px 16px 48px;
+          display: grid;
+          gap: 32px;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        @media (min-width: 960px) {
+          .app {
+            grid-template-columns: 330px minmax(0, 1fr);
+          }
+          aside {
+            order: -1;
+          }
+        }
+      </style>
+      <header>
+        <div>
+          <h1>Index planner</h1>
+          <p id="sum" aria-live="polite">Finding timetables</p>
+        </div>
+        <div class="row">
+          <button id="undo" data-a="undo">Undo</button
+          ><button id="export" data-a="export">Copy mods as text</button
+          ><button id="who" data-a="account"></button><button id="out2" data-a="logout">Sign out</button>
+        </div>
+      </header>
+      <div id="sample" class="row">
+        <span>These mods are made-up samples.</span
+        ><button id="clear" class="plain" data-a="clear">Clear them and add my own</button>
+      </div>
+      <div class="app">
+        <main>
+          <style>
+            main {
+              display: grid;
+              gap: 18px;
+              align-content: start;
+            }
+            .plans {
+              display: flex;
+              gap: 8px;
+              padding: 3px 3px 8px;
+            }
+            .plans button {
+              flex: none;
+              text-align: left;
+              padding: 8px 12px;
+              line-height: 1.35;
+              font-size: 14px;
+            }
+            .plans b {
+              display: block;
+              font-size: 16px;
+              font-weight: 600;
+            }
+            .plans [aria-pressed='true'] {
+              background: var(--blue);
+              border-color: var(--blue);
+              color: #fff;
+            }
+            .grid {
+              min-width: 600px;
+              display: grid;
+              grid-template-columns: 48px repeat(var(--d), minmax(0, 1fr));
+              border-bottom: 1px solid var(--line);
+            }
+            .grid .dh {
+              font-weight: 600;
+              padding: 6px 8px;
+              border-bottom: 1px solid var(--line);
+            }
+            .col {
+              position: relative;
+              height: var(--h);
+              border-left: 1px solid var(--line);
+              background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 68px);
+            }
+            .tm {
+              position: relative;
+              height: var(--h);
+              font-size: 13px;
+              color: var(--soft);
+            }
+            .tm span {
+              position: absolute;
+            }
+            .cls {
+              position: absolute;
+              overflow: hidden;
+              border-radius: 4px;
+              padding: 3px 6px;
+              font-size: 13px;
+              line-height: 1.25;
+              border: 1px solid var(--bg);
+              color: var(--ink);
+            }
+            .cls b {
+              display: block;
+              font-weight: 600;
+            }
+            #why {
+              border: 2px solid var(--bad);
+              border-radius: 6px;
+              padding: 14px 16px;
+              display: grid;
+              gap: 6px;
+            }
+            .idx {
+              display: grid;
+              gap: 4px 16px;
+              grid-template-columns: minmax(0, 1.3fr) 92px minmax(0, 1.6fr) auto;
+              padding: 10px 0;
+              border-top: 1px solid var(--line);
+              align-items: center;
+            }
+            .idx .no {
+              font-size: 20px;
+              font-weight: 600;
+              font-variant-numeric: tabular-nums;
+            }
+            .sw {
+              display: inline-block;
+              width: 14px;
+              height: 14px;
+              border-radius: 3px;
+              margin-right: 8px;
+              vertical-align: -1px;
+            }
+            .chips {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 6px;
+              align-items: center;
+              font-size: 14px;
+            }
+            .chips button {
+              font-size: 14px;
+              padding: 0 10px;
+            }
+            @media (max-width: 600px) {
+              .idx {
+                grid-template-columns: minmax(0, 1fr) auto;
+              }
+              .idx .chips {
+                grid-column: 1/-1;
+                order: 5;
+              }
+              .idx > button {
+                grid-column: 1/-1;
+                order: 6;
+                justify-self: start;
+              }
+            }
+            .saved {
+              background: var(--zone);
+              padding: 14px 16px;
+              border-radius: 6px;
+              display: grid;
+              gap: 10px;
+            }
+          </style>
+          <div id="why" hidden></div>
+          <section id="out">
+            <div class="scroll"><div class="plans" id="plans"></div></div>
+            <div class="row" style="justify-content: space-between; margin: 8px 0">
+              <h2 id="pt">Timetable</h2>
+              <label class="row soft" for="week"
+                >Show
+                <select id="week" data-c="week"></select
+              ></label>
+            </div>
+            <div class="scroll" id="grid"></div>
+            <div class="row" style="justify-content: space-between; margin: 24px 0 10px">
+              <h2>Indexes to register</h2>
+              <button id="copy" class="main" data-a="copy">Copy index numbers</button>
+            </div>
+            <div id="idx"></div>
+          </section>
+          <section class="saved">
+            <h2>Saved plans</h2>
+            <div id="saved"></div>
+          </section>
+        </main>
+        <aside>
+          <style>
+            aside {
+              display: grid;
+              gap: 28px;
+              align-content: start;
+            }
+            aside section {
+              display: grid;
+              gap: 10px;
+            }
+            .mod {
+              display: grid;
+              grid-template-columns: 44px minmax(0, 1fr) auto;
+              border-top: 1px solid var(--line);
+              padding: 8px 0;
+              align-items: center;
+            }
+            .mod input {
+              width: 22px;
+              height: 22px;
+              accent-color: var(--blue);
+              margin: 11px 0;
+            }
+            .mod .t {
+              line-height: 1.3;
+            }
+            .mod.off .t {
+              opacity: 0.55;
+            }
+            .mod .ctl {
+              grid-column: 2/-1;
+              display: flex;
+              gap: 4px;
+              align-items: center;
+            }
+            .mod select {
+              flex: 1;
+              font-size: 16px;
+            }
+            .pref {
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) 132px;
+              gap: 6px 10px;
+              align-items: center;
+              border-top: 1px solid var(--line);
+              padding-top: 10px;
+            }
+            .pref label {
+              line-height: 1.3;
+            }
+            .days {
+              grid-column: 1/-1;
+              display: flex;
+              gap: 6px;
+            }
+            .days button {
+              flex: 1;
+              padding: 0;
+            }
+            .days [aria-pressed='true'] {
+              background: var(--blue);
+              color: #fff;
+              border-color: var(--blue);
+            }
+            dialog {
+              width: min(680px, calc(100vw - 24px));
+              border: 0;
+              border-radius: 8px;
+              background: var(--bg);
+              color: var(--ink);
+              padding: 20px;
+            }
+            dialog::backdrop {
+              background: #0009;
+            }
+            dialog form {
+              display: grid;
+              gap: 12px;
+            }
+            textarea {
+              width: 100%;
+              height: 260px;
+              padding: 10px;
+              font:
+                16px/1.45 ui-monospace,
+                Consolas,
+                monospace;
+              white-space: pre;
+              overflow: auto;
+            }
+            pre {
+              margin: 0;
+              background: var(--zone);
+              padding: 10px;
+              border-radius: 6px;
+              overflow-x: auto;
+              font-size: 13px;
+            }
+            #msg {
+              color: var(--bad);
+            }
+            #toast {
+              position: fixed;
+              bottom: 16px;
+              left: 50%;
+              transform: translateX(-50%);
+              background: var(--ink);
+              color: var(--bg);
+              padding: 10px 16px;
+              border-radius: 6px;
+              max-width: calc(100vw - 32px);
+              width: max-content;
+            }
+          </style>
+          <section>
+            <div class="row" style="justify-content: space-between">
+              <h2>Mods</h2>
+              <span id="au" class="soft"></span>
+            </div>
+            <div id="mods"></div>
+            <button id="add" class="main" data-a="add">Add mods</button>
+          </section>
+          <section>
+            <h2>Preferences</h2>
+            <div id="prefs" style="display: grid; gap: 10px"></div>
+          </section>
+          <p class="soft">
+            This page only plans. It isn't connected to NTU or STARS and can't see vacancies, so check times
+            there and register yourself. Your mods are saved to your profile.
+          </p>
+        </aside>
+      </div>
+      <dialog id="dlg" aria-labelledby="dt">
+        <form id="form">
+          <h2 id="dt">Add mods</h2>
+          <label for="text"
+            >Paste one or more mods. Start each with its code, name, AU and type, then one line per
+            class.</label
+          >
+          <textarea id="text" spellcheck="false"></textarea>
+          <details>
+            <summary>See the format</summary>
+            <pre>
+SM1234 Mod name 3 AU Core
+Exam 2027-04-28 0900-1100
+10101 LEC MON 0930-1120 LT1
+10101 LAB THU 1330-1520 LAB2 Wk2,4,6,8
+10102 LEC MON 0930-1120 LT1
+10102 TUT FRI 1030-1120 TR5 odd weeks</pre
+            >
+            <p class="soft" style="margin-top: 8px">
+              Types are Core, MPE, ICC and BDE. The exam line and weeks are optional. Repeat the lecture under
+              every index.
+            </p>
+          </details>
+          <p id="msg" role="alert"></p>
+          <div class="row">
+            <button class="main" type="submit">Save</button
+            ><button type="button" data-a="close">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+    <dialog id="acc" aria-labelledby="at">
+      <form id="dform">
+        <h2 id="at">Your profile</h2>
+        <p id="acce"></p>
+        <p>To delete your profile and all saved plans, enter your password. This can't be undone.</p>
+        <div class="fld">
+          <label for="dpw">Password</label><input id="dpw" type="password" autocomplete="current-password" />
+        </div>
+        <p id="dmsg" role="alert"></p>
+        <div class="row">
+          <button type="submit">Delete my profile</button
+          ><button type="button" class="main" data-a="accclose">Close</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script src="rules.js"></script>
+    <script src="logic.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
