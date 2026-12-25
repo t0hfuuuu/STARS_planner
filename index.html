@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Index planner</title>
+    <meta
+      name="description"
+      content="Finds clash-free NTU timetables and backup indexes. An unofficial student project."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #0a0d18);
+        --ink: light-dark(#10131f, #eef0fa);
+        --soft: light-dark(#555b70, #a9b0c9);
+        --line: light-dark(#d5daea, #2b3250);
+        --zone: light-dark(#eef2ff, #141a30);
+        --blue: #1240e0;
+        --link: light-dark(#1240e0, #9db3ff);
+        --bad: light-dark(#a8102a, #ff9aa8);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2 {
+        font-family: 'Space Grotesk', Inter, sans-serif;
+        font-weight: 600;
+        line-height: 1.1;
+        margin: 0;
+      }
+      h2 {
+        font-size: 21px;
+      }
+      p {
+        margin: 0;
+      }
+      button,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      button,
+      select {
+        min-height: 44px;
+        padding: 0 12px;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 500;
+      }
+      button:hover {
+        border-color: var(--link);
+      }
+      .main {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: #fff;
+      }
+      .plain {
+        border: 0;
+        background: none;
+        color: var(--link);
+        padding: 0 8px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--link);
+        outline-offset: 2px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .soft {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      header {
+        background: var(--blue);
+        color: #fff;
+        padding: 18px max(16px, calc((100vw - 1240px) / 2));
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: 32px;
+      }
+      header button {
+        background: none;
+        color: #fff;
+        border-color: #ffffff80;
+      }
+      header button:hover {
+        border-color: #fff;
+      }
+      header button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      header :focus-visible {
+        outline-color: #fff;
+      }
+      #sample {
+        background: var(--zone);
+        padding: 8px max(16px, calc((100vw - 1240px) / 2));
+        font-size: 15px;
+      }
+      .app {
+        max-width: 1272px;
+        margin: auto;
+        padding: 20px 16px 48px;
+        display: grid;
+        gap: 32px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 960px) {
+        .app {
+          grid-template-columns: 330px minmax(0, 1fr);
+        }
+        aside {
+          order: -1;
+        }
+      }
+    </style>
+    <header>
+      <div>
+        <h1>Index planner</h1>
+        <p id="sum" aria-live="polite">Finding timetables</p>
+      </div>
+      <div class="row">
+        <button id="undo" data-a="undo">Undo</button
+        ><button id="export" data-a="export">Copy mods as text</button>
+      </div>
+    </header>
+    <div id="sample" class="row">
+      <span>These mods are made-up samples.</span
+      ><button id="clear" class="plain" data-a="clear">Clear them and add my own</button>
+    </div>
+    <div class="app">
+      <main>
+        <style>
+          main {
+            display: grid;
+            gap: 18px;
+            align-content: start;
+          }
+          .plans {
+            display: flex;
+            gap: 8px;
+            padding: 3px 3px 8px;
+          }
+          .plans button {
+            flex: none;
+            text-align: left;
+            padding: 8px 12px;
+            line-height: 1.35;
+            font-size: 14px;
+          }
+          .plans b {
+            display: block;
+            font-size: 16px;
+            font-weight: 600;
+          }
+          .plans [aria-pressed='true'] {
+            background: var(--blue);
+            border-color: var(--blue);
+            color: #fff;
+          }
+          .grid {
+            min-width: 600px;
+            display: grid;
+            grid-template-columns: 48px repeat(var(--d), minmax(0, 1fr));
+            border-bottom: 1px solid var(--line);
+          }
+          .grid .dh {
+            font-weight: 600;
+            padding: 6px 8px;
+            border-bottom: 1px solid var(--line);
+          }
+          .col {
+            position: relative;
+            height: var(--h);
+            border-left: 1px solid var(--line);
+            background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 68px);
+          }
+          .tm {
+            position: relative;
+            height: var(--h);
+            font-size: 13px;
+            color: var(--soft);
+          }
+          .tm span {
+            position: absolute;
+          }
+          .cls {
+            position: absolute;
+            overflow: hidden;
+            border-radius: 4px;
+            padding: 3px 6px;
+            font-size: 13px;
+            line-height: 1.25;
+            border: 1px solid var(--bg);
+            color: var(--ink);
+          }
+          .cls b {
+            display: block;
+            font-weight: 600;
+          }
+          #why {
+            border: 2px solid var(--bad);
+            border-radius: 6px;
+            padding: 14px 16px;
+            display: grid;
+            gap: 6px;
+          }
+          .idx {
+            display: grid;
+            gap: 4px 16px;
+            grid-template-columns: minmax(0, 1.3fr) 92px minmax(0, 1.6fr) auto;
+            padding: 10px 0;
+            border-top: 1px solid var(--line);
+            align-items: center;
+          }
+          .idx .no {
+            font-size: 20px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+          }
+          .sw {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            margin-right: 8px;
+            vertical-align: -1px;
+          }
+          .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            font-size: 14px;
+          }
+          .chips button {
+            font-size: 14px;
+            padding: 0 10px;
+          }
+          @media (max-width: 600px) {
+            .idx {
+              grid-template-columns: minmax(0, 1fr) auto;
+            }
+            .idx .chips {
+              grid-column: 1/-1;
+              order: 5;
+            }
+            .idx > button {
+              grid-column: 1/-1;
+              order: 6;
+              justify-self: start;
+            }
+          }
+          .saved {
+            background: var(--zone);
+            padding: 14px 16px;
+            border-radius: 6px;
+            display: grid;
+            gap: 10px;
+          }
+        </style>
+        <div id="why" hidden></div>
+        <section id="out">
+          <div class="scroll"><div class="plans" id="plans"></div></div>
+          <div class="row" style="justify-content: space-between; margin: 8px 0">
+            <h2 id="pt">Timetable</h2>
+            <label class="row soft" for="week"
+              >Show
+              <select id="week" data-c="week"></select
+            ></label>
+          </div>
+          <div class="scroll" id="grid"></div>
+          <div class="row" style="justify-content: space-between; margin: 24px 0 10px">
+            <h2>Indexes to register</h2>
+            <button id="copy" class="main" data-a="copy">Copy index numbers</button>
+          </div>
+          <div id="idx"></div>
+        </section>
+        <section class="saved">
+          <h2>Saved plans</h2>
+          <div id="saved"></div>
+        </section>
+      </main>
+      <aside>
+        <style>
+          aside {
+            display: grid;
+            gap: 28px;
+            align-content: start;
+          }
+          aside section {
+            display: grid;
+            gap: 10px;
+          }
+          .mod {
+            display: grid;
+            grid-template-columns: 44px minmax(0, 1fr) auto;
+            border-top: 1px solid var(--line);
+            padding: 8px 0;
+            align-items: center;
+          }
+          .mod input {
+            width: 22px;
+            height: 22px;
+            accent-color: var(--blue);
+            margin: 11px 0;
+          }
+          .mod .t {
+            line-height: 1.3;
+          }
+          .mod.off .t {
+            opacity: 0.55;
+          }
+          .mod .ctl {
+            grid-column: 2/-1;
+            display: flex;
+            gap: 4px;
+            align-items: center;
+          }
+          .mod select {
+            flex: 1;
+            font-size: 16px;
+          }
+          .pref {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 132px;
+            gap: 6px 10px;
+            align-items: center;
+            border-top: 1px solid var(--line);
+            padding-top: 10px;
+          }
+          .pref label {
+            line-height: 1.3;
+          }
+          .days {
+            grid-column: 1/-1;
+            display: flex;
+            gap: 6px;
+          }
+          .days button {
+            flex: 1;
+            padding: 0;
+          }
+          .days [aria-pressed='true'] {
+            background: var(--blue);
+            color: #fff;
+            border-color: var(--blue);
+          }
+          dialog {
+            width: min(680px, calc(100vw - 24px));
+            border: 0;
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--ink);
+            padding: 20px;
+          }
+          dialog::backdrop {
+            background: #0009;
+          }
+          dialog form {
+            display: grid;
+            gap: 12px;
+          }
+          textarea {
+            width: 100%;
+            height: 260px;
+            padding: 10px;
+            font:
+              16px/1.45 ui-monospace,
+              Consolas,
+              monospace;
+            white-space: pre;
+            overflow: auto;
+          }
+          pre {
+            margin: 0;
+            background: var(--zone);
+            padding: 10px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 13px;
+          }
+          #msg {
+            color: var(--bad);
+          }
+          #toast {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--ink);
+            color: var(--bg);
+            padding: 10px 16px;
+            border-radius: 6px;
+            max-width: calc(100vw - 32px);
+            width: max-content;
+          }
+        </style>
+        <section>
+          <div class="row" style="justify-content: space-between">
+            <h2>Mods</h2>
+            <span id="au" class="soft"></span>
+          </div>
+          <div id="mods"></div>
+          <button id="add" class="main" data-a="add">Add mods</button>
+        </section>
+        <section>
+          <h2>Preferences</h2>
+          <div id="prefs" style="display: grid; gap: 10px"></div>
+        </section>
+        <p class="soft">
+          This page only plans. It isn't connected to NTU or STARS and can't see vacancies, so check times
+          there and register yourself. Your mods are saved only in this browser, so use “Copy mods as text” to
+          keep a backup or move them to another device. A student project, not run by NTU.
+        </p>
+      </aside>
+    </div>
+    <dialog id="dlg" aria-labelledby="dt">
+      <form id="form">
+        <h2 id="dt">Add mods</h2>
+        <label for="text"
+          >Paste one or more mods. Start each with its code, name, AU and type, then one line per
+          class.</label
+        >
+        <textarea id="text" spellcheck="false"></textarea>
+        <details>
+          <summary>See the format</summary>
+          <pre>
+SM1234 Mod name 3 AU Core
+Exam 2027-04-28 0900-1100
+10101 LEC MON 0930-1120 LT1
+10101 LAB THU 1330-1520 LAB2 Wk2,4,6,8
+10102 LEC MON 0930-1120 LT1
+10102 TUT FRI 1030-1120 TR5 odd weeks</pre
+          >
+          <p class="soft" style="margin-top: 8px">
+            Types are Core, MPE, ICC and BDE. The exam line and weeks are optional. Repeat the lecture under
+            every index.
+          </p>
+        </details>
+        <p id="msg" role="alert"></p>
+        <div class="row">
+          <button class="main" type="submit">Save</button><button type="button" data-a="close">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+
+    <script src="public/logic.js"></script>
+    <script>
+      {
+        const $ = (i) => document.getElementById(i),
+          esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
+          KEY = 'index-planner-v1';
+        const HUE = [
+          ['#ffd166', '#7a5600'],
+          ['#9ad8f5', '#12587a'],
+          ['#ffb3a0', '#8a3018'],
+          ['#bfe39a', '#3f6414'],
+          ['#e3b9f0', '#6d3480'],
+          ['#a8c0ff', '#2b46a0'],
+          ['#f7b7d0', '#872c55'],
+          ['#a5e3d3', '#14634f'],
+          ['#ddd2b5', '#5f5334'],
+          ['#c9cede', '#454d68'],
+        ];
+        const hue = (c) => {
+          const h =
+            HUE[
+              Math.max(
+                0,
+                S.mods.findIndex((m) => m.code === c),
+              ) % HUE.length
+            ];
+          return `light-dark(${h[0]},${h[1]})`;
+        };
+        let S,
+          R,
+          sel,
+          week = 'all',
+          editing = null,
+          past = [],
+          timer;
+        const fresh = () => ({
+          mods: parseMods(SAMPLE).mods,
+          prefs: { ...PREFS, days: [4] },
+          saved: {},
+          sample: true,
+        });
+        const toast = (t) => {
+          $('toast').textContent = t;
+          $('toast').hidden = false;
+          clearTimeout(timer);
+          timer = setTimeout(() => ($('toast').hidden = true), 3500);
+        };
+        const change = (f) => {
+          past.push(JSON.stringify(S));
+          if (past.length > 40) past.shift();
+          f();
+          recalc();
+        };
+        const recalc = () => {
+          try {
+            localStorage.setItem(KEY, JSON.stringify(S));
+          } catch {}
+          R = solve(S.mods, S.prefs);
+          sel = R.plans[0]?.sel || null;
+          draw();
+        };
+        const same = (a, b) =>
+          a &&
+          b &&
+          Object.keys(a).length === Object.keys(b).length &&
+          Object.keys(a).every((k) => a[k] === b[k]);
+        const chosen = (s) =>
+          S.mods.filter((m) => s[m.code]).map((m) => ({ m, i: m.idx.find((i) => i.no === s[m.code]) }));
+        const dayList = (d) => d.map((x) => DN[x]).join(', ');
+        const hrs = (h) => (h < 0.05 ? 'no gaps' : Math.round(h * 10) / 10 + 'h gaps a week');
+        function drawMods() {
+          const on = S.mods.filter((m) => m.on),
+            miss = on.some((m) => m.au == null);
+          $('au').textContent =
+            `${on.length} chosen, ${on.reduce((a, m) => a + (m.au || 0), 0)} AU${miss ? ' (some not given)' : ''}`;
+          $('mods').innerHTML =
+            S.mods
+              .map((m, n) => {
+                const full = m.idx.filter((i) => i.full).length;
+                return `<div class="mod ${m.on ? '' : 'off'}"><input type="checkbox" id="on${n}" data-c="on" data-n="${n}" ${m.on ? 'checked' : ''} aria-label="Include ${esc(m.code)}"><label class="t" for="on${n}"><i class="sw" style="background:${hue(m.code)}"></i><b>${esc(m.code)}</b> ${esc(m.type)}<br><span class="soft">${esc(m.name)}${m.au == null ? '' : ', ' + m.au + ' AU'}${m.exam ? '' : ', no exam listed'}</span></label><span></span>
+  <div class="ctl"><select id="pin${n}" data-c="pin" data-n="${n}" aria-label="Index for ${esc(m.code)}"><option value="">Any index</option>${m.idx.map((i) => `<option ${m.pin === i.no ? 'selected' : ''} value="${i.no}">Only ${i.no}${i.full ? ' (full)' : ''}</option>`).join('')}</select><button class="plain" id="ed${n}" data-a="edit" data-n="${n}" aria-label="Edit ${esc(m.code)}">Edit</button><button class="plain" id="rm${n}" data-a="remove" data-n="${n}" aria-label="Remove ${esc(m.code)}">Remove</button></div>
+  ${
+    full
+      ? `<div class="ctl chips"><span class="soft">Marked full:</span>${m.idx
+          .filter((i) => i.full)
+          .map(
+            (i) =>
+              `<button data-a="unfull" data-code="${esc(m.code)}" data-no="${i.no}" aria-label="Mark ${i.no} as open again">${i.no} reopen</button>`,
+          )
+          .join('')}</div>`
+      : ''
+  }</div>`;
+              })
+              .join('') || '<p class="soft">No mods yet. Add the ones you plan to take.</p>';
+        }
+        function drawPrefs() {
+          const p = S.prefs,
+            s = (k, l) =>
+              `<select id="p-${k}" data-c="pref" data-k="${k}" aria-label="How much this matters">${l.map((t, v) => `<option value="${v}" ${p[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`,
+            must = ['Off', 'Prefer', 'Must'],
+            lot = ['Off', 'Prefer', 'A lot'],
+            tm = (k, from, to, lab) =>
+              `<select id="p-${k}" data-c="pref" data-k="${k}" aria-label="${lab}">${Array.from(
+                { length: (to - from) / 60 + 1 },
+                (_, n) => from + n * 60,
+              )
+                .map((t) => `<option value="${t}" ${p[k] === t ? 'selected' : ''}>${clock(t)}</option>`)
+                .join('')}</select>`;
+          $('prefs').innerHTML =
+            `<div class="pref"><span>Nothing before ${tm('from', 510, 690, 'Earliest start')}</span>${s('early', must)}</div><div class="pref"><span>Nothing after ${tm('till', 990, 1290, 'Latest finish')}</span>${s('late', must)}</div>
+  <div class="pref"><span>Keep these days free</span>${s('free', must)}<div class="days">${[0, 1, 2, 3, 4].map((d) => `<button id="day${d}" data-a="day" data-n="${d}" aria-pressed="${p.days.includes(d)}">${DN[d]}</button>`).join('')}</div></div>
+  <div class="pref"><span>Fewer days on campus</span>${s('few', lot)}</div><div class="pref"><span>Short gaps between classes</span>${s('gaps', lot)}</div><div class="pref"><span>An hour for lunch, 11:30am to 2pm</span>${s('lunch', lot)}</div>`;
+        }
+        function drawGrid() {
+          const ev = chosen(sel).flatMap(({ m, i }) =>
+              i.slots.filter((s) => week === 'all' || (s.w >> week) & 1).map((s) => ({ ...s, m })),
+            ),
+            every = chosen(sel).flatMap((x) => x.i.slots);
+          const nd = every.some((s) => s.d === 5) ? 6 : 5,
+            a = Math.floor((Math.min(...every.map((s) => s.s)) - 30) / 60) * 60 + 30,
+            b = Math.max(...every.map((s) => s.e)),
+            H = Math.ceil((b - a) / 60),
+            px = 68 / 60;
+          let h =
+            '<div></div>' +
+            DN.slice(0, nd)
+              .map((d) => `<div class="dh">${d}</div>`)
+              .join('') +
+            `<div class="tm">${Array.from({ length: H }, (_, n) => `<span style="top:${n * 68 + 2}px">${hm(a + n * 60)}</span>`).join('')}</div>`;
+          for (let d = 0; d < nd; d++) {
+            const l = ev.filter((s) => s.d === d).sort((x, y) => x.s - y.s);
+            let g = [],
+              end = 0;
+            const done = () => {
+              const n = Math.max(...g.map((s) => s.l)) + 1;
+              g.forEach((s) => (s.n = n));
+            };
+            for (const s of l) {
+              if (g.length && s.s >= end) {
+                done();
+                g = [];
+                end = 0;
+              }
+              let k = 0;
+              while (g.some((o) => o.l === k && o.e > s.s)) k++;
+              s.l = k;
+              g.push(s);
+              end = Math.max(end, s.e);
+            }
+            if (g.length) done();
+            h += `<div class="col">${l.map((s) => `<div class="cls" style="top:${(s.s - a) * px}px;height:${(s.e - s.s) * px}px;left:${(s.l / s.n) * 100}%;width:${100 / s.n}%;background:${hue(s.m.code)}" title="${esc(`${s.m.code} ${s.k}, ${clock(s.s)} to ${clock(s.e)}, ${s.v} ${weekText(s.w)}`)}"><b>${esc(s.m.code)}</b>${esc(s.k)} ${esc(s.v)}${s.w === ALL ? '' : '<br>' + weekText(s.w)}</div>`).join('')}</div>`;
+          }
+          $('grid').innerHTML = `<div class="grid" style="--d:${nd};--h:${H * 68}px">${h}</div>`;
+        }
+        function drawIdx() {
+          const c = chosen(sel);
+          $('idx').innerHTML = c
+            .map(({ m, i }) => {
+              const rest = c.filter((x) => x.m !== m),
+                k = sig(i),
+                al = m.idx
+                  .filter(
+                    (x) =>
+                      x !== i && usable({ ...m, pin: '' }, x, S.prefs) && !rest.some((r) => clash(r.i, x)),
+                  )
+                  .sort((x, y) => (sig(y) === k) - (sig(x) === k));
+              return `<div class="idx"><span><i class="sw" style="background:${hue(m.code)}"></i><b>${esc(m.code)}</b> <span class="soft">${esc(m.name)}</span></span><span class="no">${i.no}</span><div class="chips">${al.length ? `<span class="soft">Backups:</span>${al.map((x) => `<button data-a="swap" data-code="${esc(m.code)}" data-no="${x.no}">${x.no}${sig(x) === k ? ' same times' : ''}</button>`).join('')}` : '<span class="soft">No backup fits this plan</span>'}</div><button data-a="full" data-code="${esc(m.code)}" data-no="${i.no}" aria-label="Mark index ${i.no} as full">Mark full</button></div>`;
+            })
+            .join('');
+        }
+        function drawSaved() {
+          $('saved').innerHTML = ['A', 'B', 'C']
+            .map((k) => {
+              const s = S.saved[k];
+              return `<div class="row" style="padding:4px 0"><b>Plan ${k}</b>${
+                s
+                  ? `<span class="soft" style="flex:1 1 200px">${Object.entries(s)
+                      .map(([c, n]) => esc(c) + ' ' + esc(n))
+                      .join(
+                        ', ',
+                      )}</span><button data-a="load" data-k="${k}" aria-label="View plan ${k}">View</button>`
+                  : '<span class="soft" style="flex:1">Empty</span>'
+              }<button data-a="save" data-k="${k}" ${sel ? '' : 'disabled'} aria-label="Save current timetable as plan ${k}">${s ? 'Replace' : 'Save current'}</button></div>`;
+            })
+            .join('');
+        }
+        function drawPlan() {
+          $('out').hidden = !sel;
+          if (sel) {
+            const at = R.plans.findIndex((p) => same(p.sel, sel));
+            $('plans').innerHTML = R.plans
+              .map(
+                (p, n) =>
+                  `<button data-a="pick" data-n="${n}" aria-pressed="${n === at}"><b>${n + 1}. ${dayList(p.used) || 'Online only'}</b>${clock(p.first)} to ${clock(p.last)}<br>${hrs(p.gap)}</button>`,
+              )
+              .join('');
+            const k = Object.keys(S.saved).find((k) => same(S.saved[k], sel));
+            $('pt').textContent =
+              (at < 0 ? 'Your own mix' : 'Timetable ' + (at + 1)) + (k ? `, saved as plan ${k}` : '');
+            drawGrid();
+            drawIdx();
+          }
+          drawSaved();
+        }
+        function draw() {
+          const f = document.activeElement?.id;
+          $('sample').hidden = !S.sample;
+          $('undo').disabled = !past.length;
+          $('sum').textContent = !S.mods.some((m) => m.on)
+            ? 'Add mods to start'
+            : R.total
+              ? `${R.total.toLocaleString()}${R.complete ? '' : '+'} clash-free timetable${R.total > 1 ? 's' : ''}${R.plans.length < R.total ? `, best ${R.plans.length} shown` : ', best first'}${R.complete ? '' : ' from a partial search'}`
+              : 'No clash-free timetable yet';
+          $('why').hidden = !R.why.length;
+          $('why').innerHTML =
+            "<h2>These mods don't fit together yet</h2>" +
+            R.why.map((w) => `<p>${esc(w)}</p>`).join('') +
+            '<p class="soft">Try relaxing a preference, choosing “Any index”, or unticking a mod.</p>';
+          drawMods();
+          drawPrefs();
+          drawPlan();
+          if (f && document.activeElement?.id !== f) $(f)?.focus();
+        }
+        const copy = async (t, ok) => {
+          try {
+            await navigator.clipboard.writeText(t);
+            toast(ok);
+          } catch {
+            open(null, t);
+            $('dt').textContent = 'Copy this text';
+            $('text').select();
+          }
+        };
+        function open(n, t) {
+          editing = n;
+          $('dt').textContent = n == null ? 'Add mods' : 'Edit ' + S.mods[n].code;
+          $('text').value = t;
+          $('msg').textContent = '';
+          if (!$('dlg').open) $('dlg').showModal();
+        }
+        const find = (e) => S.mods.find((m) => m.code === e.code)?.idx.find((i) => i.no === e.no);
+        const act = {
+          undo() {
+            if (past.length) {
+              S = JSON.parse(past.pop());
+              recalc();
+              toast('Undone');
+            }
+          },
+          export() {
+            copy(
+              S.mods.map(toText).join('\n\n'),
+              'Copied. Paste it into Add mods on another device, or send it to a friend.',
+            );
+          },
+          clear() {
+            change(() => {
+              S.mods = [];
+              S.saved = {};
+              S.sample = false;
+            });
+            open(null, '');
+          },
+          add() {
+            open(null, '');
+          },
+          edit(d) {
+            open(+d.n, toText(S.mods[d.n]));
+          },
+          close() {
+            $('dlg').close();
+          },
+          remove(d) {
+            const c = S.mods[d.n].code;
+            change(() => S.mods.splice(d.n, 1));
+            toast(c + ' removed. Undo is at the top.');
+          },
+          day(d) {
+            change(() => {
+              const p = S.prefs,
+                n = +d.n;
+              p.days = p.days.includes(n) ? p.days.filter((x) => x !== n) : [...p.days, n];
+            });
+          },
+          pick(d) {
+            sel = R.plans[d.n].sel;
+            const x = $('plans').parentNode.scrollLeft;
+            drawPlan();
+            $('plans').parentNode.scrollLeft = x;
+          },
+          swap(d) {
+            sel = { ...sel, [d.code]: d.no };
+            drawPlan();
+          },
+          full(d) {
+            change(() => (find(d).full = true));
+            toast(d.no + ' marked full. Showing the best timetable without it.');
+          },
+          unfull(d) {
+            change(() => (find(d).full = false));
+          },
+          save(d) {
+            past.push(JSON.stringify(S));
+            S.saved[d.k] = { ...sel };
+            try {
+              localStorage.setItem(KEY, JSON.stringify(S));
+            } catch {}
+            $('undo').disabled = false;
+            drawPlan();
+            toast('Saved as plan ' + d.k);
+          },
+          load(d) {
+            const s = S.saved[d.k],
+              c = chosen(s);
+            if (c.length !== Object.keys(s).length || c.some((x) => !x.i))
+              return toast('Plan ' + d.k + ' uses a mod or index you have since removed.');
+            sel = { ...s };
+            drawPlan();
+            $('out').scrollIntoView();
+            const bad = c.filter((x) => x.i.full).map((x) => x.i.no),
+              cl = c.some((x, n) => c.slice(n + 1).some((y) => clash(x.i, y.i)));
+            if (bad.length || cl)
+              toast(
+                cl
+                  ? 'This plan now has a clash, because its times changed.'
+                  : bad.join(', ') + ' in this plan is marked full.',
+              );
+          },
+          copy() {
+            copy(
+              chosen(sel)
+                .map(({ m, i }) => `${m.code}\t${i.no}\t${m.type}`)
+                .join('\n'),
+              'Index numbers copied',
+            );
+          },
+        };
+        document.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-a]');
+          if (b) act[b.dataset.a](b.dataset);
+        });
+        document.addEventListener('change', (e) => {
+          const t = e.target,
+            d = t.dataset;
+          if (!d.c) return;
+          if (d.c === 'week') {
+            week = t.value === 'all' ? 'all' : +t.value;
+            if (sel) drawGrid();
+          } else
+            change(() => {
+              if (d.c === 'on') S.mods[d.n].on = t.checked;
+              if (d.c === 'pin') S.mods[d.n].pin = t.value;
+              if (d.c === 'pref') S.prefs[d.k] = +t.value;
+            });
+        });
+        $('form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const r = parseMods($('text').value),
+            bad = r.mods.filter((m) => !m.idx.length);
+          if (!r.mods.length)
+            return ($('msg').textContent = 'No mod found. Start with a line like: SM1234 Mod name 3 AU Core');
+          if (bad.length)
+            return ($('msg').textContent = `${bad[0].code} has no classes with an index, day and time.`);
+          if (editing != null && r.mods.length > 1)
+            return ($('msg').textContent = 'You are editing one mod. Use Add mods for several.');
+          change(() => {
+            for (const m of r.mods) {
+              const n = editing != null ? editing : S.mods.findIndex((x) => x.code === m.code),
+                old = S.mods[n];
+              if (old) {
+                m.on = old.on;
+                m.pin = m.idx.some((i) => i.no === old.pin) ? old.pin : '';
+                m.idx.forEach((i) => (i.full = !!old.idx.find((x) => x.no === i.no)?.full));
+                S.mods[n] = m;
+                S.mods = S.mods.filter((x, k) => k === n || x.code !== m.code);
+              } else S.mods.push(m);
+            }
+            if (editing == null) S.sample = false;
+          });
+          $('dlg').close();
+          toast(
+            r.skipped.length
+              ? `Saved, but ${r.skipped.length} line${r.skipped.length > 1 ? 's were' : ' was'} not understood: “${r.skipped[0].slice(0, 60)}”`
+              : 'Saved',
+          );
+        });
+        $('week').innerHTML =
+          '<option value="all">All weeks</option>' +
+          Array.from({ length: 13 }, (_, n) => `<option value="${n + 1}">Week ${n + 1}</option>`).join('');
+        function start() {
+          try {
+            S = JSON.parse(localStorage.getItem(KEY));
+          } catch {}
+          if (!S?.mods || !S.prefs) S = fresh();
+          S.saved ||= {};
+          recalc();
+        }
+        start();
+      }
+    </script>
+  </body>
+</html>
